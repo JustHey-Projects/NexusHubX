@@ -2087,7 +2087,7 @@ if not getgenv().Premium and script_key then
 
             local body = game:GetService("HttpService"):JSONEncode({
                 cmd = "INVITE_BROWSER",
-                args = {code = "7TE3HPrGbB"}, 
+                args = {code = "DRACbKe3Dm"}, 
                 nonce = game:GetService("HttpService"):GenerateGUID(false)
             })
 
