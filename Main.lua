@@ -137,8 +137,14 @@ end
 
 local DASHBOARD = SITE .. "/dashboard"
 
--- An unlinked key is never let in: the player is kicked with the link to the dashboard (also copied).
-local function kickUnlinked()
+-- The end of a key, so players can tell which of their keys a message is about.
+local function keyTail(key)
+    return "..." .. tostring(key):sub(-4)
+end
+
+-- An unlinked key the player passed in is never let in: they are kicked with the link to the dashboard
+-- (also copied).
+local function kickUnlinked(key)
     setScriptKey(nil)
     pcall(function()
         if type(setclipboard) == "function" then
@@ -147,7 +153,7 @@ local function kickUnlinked()
     end)
     pcall(function()
         game:GetService("Players").LocalPlayer:Kick(
-            "Your Vanta key is not linked to a Discord account.\n\nLink it at " .. DASHBOARD
+            "Your Vanta key (" .. keyTail(key) .. ") is not linked to a Discord account.\n\nLink it at " .. DASHBOARD
             .. " (sign in with Discord, then Redeem a key).\nThe link was copied to your clipboard."
         )
     end)
@@ -185,14 +191,21 @@ pcall(function() add(rawget(shared, "script_key"), "passed") end)
 add(readSaved(), "saved")
 setScriptKey(nil)
 
-local rejected, lastReason, sawUnlinked = {}, nil, false
+local rejected, lastReason, unlinkedPassedKey = {}, nil, nil
 for _, candidate in ipairs(candidates) do
     local valid, reason = checkKey(candidate.Key)
-    if reason == "not_linked" then
-        sawUnlinked = true
-    end
     if valid == false then
         lastReason = REASONS[reason] or "This key is not valid."
+        if reason == "not_linked" then
+            if candidate.Source == "passed" then
+                unlinkedPassedKey = unlinkedPassedKey or candidate.Key
+            else
+                -- A saved key is often an old one (free keys last a day) while the player linked a newer key:
+                -- open the key system so they can paste the linked one, instead of kicking.
+                lastReason = "Your saved key (" .. keyTail(candidate.Key) .. ") is not linked to a Discord account. "
+                    .. "Paste the key you linked at getvanta.vip/dashboard."
+            end
+        end
         if candidate.Source == "saved" and not KEEP_SAVED[reason] then
             clearSaved()
         end
@@ -214,9 +227,10 @@ for _, candidate in ipairs(candidates) do
     rejected[candidate.Key] = true
 end
 
--- No key got in. If one of them only failed for not being linked, the fix is on the dashboard: kick there.
-if sawUnlinked then
-    kickUnlinked()
+-- No key got in. If the key the player passed in only failed for not being linked, the fix is on the
+-- dashboard: kick there.
+if unlinkedPassedKey then
+    kickUnlinked(unlinkedPassedKey)
     return
 end
 
